@@ -1,0 +1,2280 @@
+<!DOCTYPE html>
+<html lang="de" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrompTiger Studio – Strukturierter Prompt-Generator & Encoder</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- React 18 & ReactDOM 18 (UMD) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <!-- Babel Standalone für JSX-Kompilierung im Browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.7);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased selection:bg-amber-500 selection:text-slate-950">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    // --- SCHLANKE INLINE-SVG-ICONS (KEINE EXTERNEN ICON-ABHÄNGIGKEITEN) ---
+    const IconCompass = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" />
+        <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+      </svg>
+    );
+
+    const IconSparkles = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+        <path d="M20 3v4" /><path d="M22 5h-4" />
+      </svg>
+    );
+
+    const IconBookOpen = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 7v14" />
+        <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+      </svg>
+    );
+
+    const IconWand2 = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72" />
+        <path d="m14 7 3 3" /><path d="M5 6v4" /><path d="M19 14v4" /><path d="M10 2v2" /><path d="M7 8H3" /><path d="M21 16h-4" /><path d="M11 3H9" />
+      </svg>
+    );
+
+    const IconX = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+      </svg>
+    );
+
+    const IconRotateCcw = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+        <path d="M3 3v5h5" />
+      </svg>
+    );
+
+    const IconBookmarkPlus = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+        <line x1="12" x2="12" y1="7" y2="13" /><line x1="9" x2="15" y1="10" y2="10" />
+      </svg>
+    );
+
+    const IconCopy = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+      </svg>
+    );
+
+    const IconCheck = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M20 6 9 17l-5-5" />
+      </svg>
+    );
+
+    const IconGauge = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m12 14 4-4" />
+        <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+      </svg>
+    );
+
+    const IconPlay = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <polygon points="6 3 20 12 6 21 6 3" />
+      </svg>
+    );
+
+    const IconShare2 = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
+        <line x1="8.59" x2="15.42" y1="13.51" y2="17.49" /><line x1="15.41" x2="8.59" y1="6.51" y2="10.49" />
+      </svg>
+    );
+
+    const IconDownload = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="7 10 12 15 17 10" /><line x1="12" x2="12" y1="15" y2="3" />
+      </svg>
+    );
+
+    const IconSearch = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+      </svg>
+    );
+
+    const IconTrash2 = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+        <line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" />
+      </svg>
+    );
+
+    const IconArrowRight = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+      </svg>
+    );
+
+    const IconLoader2 = ({ className = 'w-4 h-4' }) => (
+      <svg className={`${className} animate-spin`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+      </svg>
+    );
+
+    const IconAlertCircle = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" /><line x1="12" x2="12" y1="8" y2="12" /><line x1="12" x2="12.01" y1="16" y2="16" />
+      </svg>
+    );
+
+    const IconCheckCircle2 = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" />
+      </svg>
+    );
+
+    const IconInfo = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" />
+      </svg>
+    );
+
+    const IconCode2 = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m18 16 4-4-4-4" /><path d="m6 8-4 4 4 4" /><path d="m14.5 4-5 16" />
+      </svg>
+    );
+
+    const IconLightbulb = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+        <path d="M9 18h6" /><path d="M10 22h4" />
+      </svg>
+    );
+
+    const IconKeyRound = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+        <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+      </svg>
+    );
+
+    const IconShieldCheck = ({ className = 'w-4 h-4' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+        <path d="m9 12 2 2 4-4" />
+      </svg>
+    );
+
+    const IconExternalLink = ({ className = 'w-3.5 h-3.5' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M15 3h6v6" /><path d="M10 14 21 3" />
+        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+      </svg>
+    );
+
+    const IconArchive = ({ className = 'w-5 h-5' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect width="20" height="5" x="2" y="3" rx="1" />
+        <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+        <path d="M10 12h4" />
+      </svg>
+    );
+
+    // --- 1. KONFIGURATION DER FRAMEWORKS ---
+    const FRAMEWORKS = {
+      RTF: {
+        key: 'RTF',
+        name: 'RTF',
+        fullName: 'Role · Task · Format',
+        idealFor: 'Schnelle Alltagsaufgaben & klare Arbeitsanweisungen',
+        description: 'Schlankes 3-Schritte-Modell für präzise Arbeitsaufträge ohne unnötigen Overhead.',
+        fields: [
+          {
+            id: 'role',
+            label: 'Role (Rolle)',
+            hint: 'Welche Rolle oder Fachexpertise soll die KI einnehmen?',
+            placeholder: 'z. B. Du bist ein erfahrener Projektmanager und Experte für agile Methoden...',
+            rows: 2,
+            chips: ['Senior Software-Architekt', 'Redakteur & Lektor', 'Datenanalyst', 'Produktivitäts-Coach']
+          },
+          {
+            id: 'task',
+            label: 'Task (Aufgabe)',
+            hint: 'Was genau soll erstellt, analysiert oder zusammengefasst werden?',
+            placeholder: 'z. B. Fasse die folgenden Meeting-Notizen zusammen und leite konkrete To-Dos für das Produktteam ab.',
+            rows: 3,
+            chips: ['Fasse prägnant zusammen', 'Erstelle eine Checkliste', 'Übersetze ins Business-Englisch', 'Identifiziere Risiken']
+          },
+          {
+            id: 'format',
+            label: 'Format (Ausgabeformat)',
+            hint: 'In welcher Struktur soll das Ergebnis geliefert werden?',
+            placeholder: 'z. B. Als Markdown-Tabelle mit den Spalten: Aufgabe, Verantwortlich, Deadline.',
+            rows: 2,
+            chips: ['Markdown-Tabelle', 'Bulletpoints (max. 5)', 'Nummerierte Schritt-für-Schritt-Liste', 'Kompakter Fließtext']
+          }
+        ],
+        example: {
+          role: 'Du bist ein strukturierter Executive Assistant mit Fokus auf effiziente Unternehmenskommunikation.',
+          task: 'Extrahiere aus dem folgenden Protokoll alle getroffenen Entscheidungen sowie offene Aufgaben für das Projekt Cloud-Migration Q4.',
+          format: 'Markdown-Tabelle mit den Spalten: Maßnahme, Verantwortliche Person, Priorität (Hoch/Mittel/Niedrig).'
+        }
+      },
+      COSTAR: {
+        key: 'COSTAR',
+        name: 'CO-STAR',
+        fullName: 'Context · Objective · Style · Tone · Audience · Response',
+        idealFor: 'Komplexe Texte, Marketing, E-Mails & zielgruppengerechte Inhalte',
+        description: 'Der Goldstandard für Kommunikation: Steuert Kontext, Stil, Tonalität und Zielgruppe exakt.',
+        fields: [
+          {
+            id: 'context',
+            label: 'Context (Kontext)',
+            hint: 'Hintergrundinformationen, Ausgangssituation und Rahmenbedingungen.',
+            placeholder: 'z. B. Wir launchen nächsten Monat unser neues B2B-SaaS-Tool für HR-Teams...',
+            rows: 2,
+            chips: ['B2B Produkt-Launch', 'Kaltakquise-Kampagne', 'Internes Change-Management', 'Kunden-Reaktivierung']
+          },
+          {
+            id: 'objective',
+            label: 'Objective (Ziel)',
+            hint: 'Welches konkrete Ergebnis oder welche Handlung soll der Text bewirken?',
+            placeholder: 'z. B. Schreibe eine überzeugende LinkedIn-Ankündigung, die Leser zu einer kostenlosen Demo-Buchung bewegt.',
+            rows: 2,
+            chips: ['Demo-Termin vereinbaren', 'Klickrate maximieren', 'Komplexes Thema einfach erklären', 'Vertrauen aufbauen']
+          },
+          {
+            id: 'style',
+            label: 'Style (Schreibstil)',
+            hint: 'Welchem Vorbild oder strukturellen Stil soll der Text folgen?',
+            placeholder: 'z. B. Klar, praxisorientiert, Storytelling-Einstieg ohne Marketing-Buzzwords.',
+            rows: 1,
+            chips: ['Storytelling & Hook', 'Analytisch & datenbasiert', 'Journalistisch präzise', 'Apple-Keynote-Stil']
+          },
+          {
+            id: 'tone',
+            label: 'Tone (Tonalität)',
+            hint: 'Welche emotionale Färbung soll mitschwingen?',
+            placeholder: 'z. B. Professionell, ermutigend und auf Augenhöhe.',
+            rows: 1,
+            chips: ['Professionell & souverän', 'Empathisch & nahbar', 'Überzeugend & direkt', 'Humorvoll & locker']
+          },
+          {
+            id: 'audience',
+            label: 'Audience (Zielgruppe)',
+            hint: 'Wer liest das Ergebnis? Welches Vorwissen und welche Schmerzpunkte hat die Person?',
+            placeholder: 'z. B. Personalleiter in mittelständischen Unternehmen (50–250 Mitarbeiter), die unter Zeitdruck stehen.',
+            rows: 2,
+            chips: ['C-Level / Entscheider', 'Technisches Fachpublikum', 'Einsteiger ohne Vorwissen', 'KMU-Geschäftsführer']
+          },
+          {
+            id: 'response',
+            label: 'Response (Antwortformat)',
+            hint: 'Länge, Aufbau und spezifische Elemente der Ausgabe.',
+            placeholder: 'z. B. 3 Varianten (kurz, mittel, lang) inkl. je 2 Call-to-Action-Vorschlägen.',
+            rows: 2,
+            chips: ['3 A/B-Test-Varianten', 'Max. 150 Wörter + CTA', 'E-Mail inkl. 3 Betreffzeilen', 'Strukturiert mit Zwischenüberschriften']
+          }
+        ],
+        example: {
+          context: 'Wir sind ein deutsches B2B-Softwareunternehmen und veröffentlichen das neue KI-Analyse-Modul FlowPulse AI, das manuelle Excel-Reportings um 70 % beschleunigt.',
+          objective: 'Erstelle eine persönliche Outreach-E-Mail an potenzielle Bestandskunden, um sie für ein 15-minütiges Exklusiv-Briefing zu gewinnen.',
+          style: 'Prägnant, nutzenorientiert mit starkem Einstieg (Problem -> Lösung -> Beweis), ohne übertriebene Werbefloskeln.',
+          tone: 'Professionell, partnerschaftlich und auf Augenhöhe.',
+          audience: 'Kaufmännische Leiter (CFOs) und Controlling-Leads in mittelständischen Industrieunternehmen.',
+          response: 'Eine E-Mail mit max. 140 Wörtern, 3 alternativen Betreffzeilen und einem reibungsarmen Call-to-Action.'
+        }
+      },
+      CRISPE: {
+        key: 'CRISPE',
+        name: 'CRISPE',
+        fullName: 'Capacity · Insight · Statement · Personality · Experiment',
+        idealFor: 'Kreative Brainstormings, Strategien & das Testen verschiedener Varianten',
+        description: 'Fördert divergentes Denken und liefert strukturierte Varianten für Strategie und Ideation.',
+        fields: [
+          {
+            id: 'capacity',
+            label: 'Capacity & Role (Fähigkeit & Rolle)',
+            hint: 'Welche hochspezialisierte Rolle nimmt die KI ein?',
+            placeholder: 'z. B. Du bist ein preisgekrönter Creative Director und Wachstumsstratege...',
+            rows: 2,
+            chips: ['Growth-Marketing-Stratege', 'UX-Research-Lead', 'Design-Thinking-Moderator', 'Produkt-Visionär']
+          },
+          {
+            id: 'insight',
+            label: 'Insight (Erkenntnisse & Kontext)',
+            hint: 'Wichtige Hintergrunddaten, Markttrends oder Rahmenbedingungen.',
+            placeholder: 'z. B. Unsere Zielgruppe nutzt aktuell veraltete Tools, scheut aber komplexe Migrationen.',
+            rows: 2,
+            chips: ['Hoher Wettbewerbsdruck', 'Begrenztes Budget', 'Fokus auf organisches Wachstum', 'Mobile-First Nutzer']
+          },
+          {
+            id: 'statement',
+            label: 'Statement (Konkrete Aufgabe)',
+            hint: 'Was genau soll entwickelt oder durchdacht werden?',
+            placeholder: 'z. B. Entwickle unkonventionelle Kampagnen-Ideen, um unsere Sichtbarkeit im DACH-Raum zu verdoppeln.',
+            rows: 2,
+            chips: ['10 unkonventionelle Ideen', 'Go-to-Market-Konzept', 'Differenzierungs-Strategie', 'Virale Content-Hooks']
+          },
+          {
+            id: 'personality',
+            label: 'Personality (Persönlichkeit)',
+            hint: 'Wie soll die KI denken und formulieren?',
+            placeholder: 'z. B. Mutig, querdenkend, aber stets mit Blick auf wirtschaftliche Umsetzbarkeit.',
+            rows: 1,
+            chips: ['Visionär & mutig', 'Pragmatisch & lösungsorientiert', 'Kritisch hinterfragend', 'Inspirierend']
+          },
+          {
+            id: 'experiment',
+            label: 'Experiment (Varianten & Test-Setup)',
+            hint: 'Fordere verschiedene Perspektiven, Abstufungen oder Szenarien an.',
+            placeholder: 'z. B. Gib mir 3 völlig unterschiedliche Ansätze: 1x Low-Budget, 1x Guerilla-Marketing, 1x High-Impact.',
+            rows: 2,
+            chips: ['3 Risiko-Stufen (Konservativ bis Mutig)', 'Pro & Contra je Idee', 'Inklusive 30-Tage-Aktionsplan', 'Bewertung nach Aufwand/Impact']
+          }
+        ],
+        example: {
+          capacity: 'Du bist ein erfahrener Product-Led-Growth-Stratege mit Fokus auf europäische B2B-Startups.',
+          insight: 'Unser Tool TaskPilot hat eine hohe Zufriedenheit bei aktiven Nutzern, aber viele Test-Accounts brechen nach Tag 3 ab, weil das erste Erfolgserlebnis fehlt.',
+          statement: 'Entwickle ein Onboarding-Konzept, das neue Nutzer innerhalb der ersten 5 Minuten zu ihrem ersten "Aha-Moment" führt.',
+          personality: 'Analytisch-kreativ, nutzerzentriert und fokussiert auf schnelle, messbare Hebel.',
+          experiment: 'Präsentiere 3 unterschiedliche Experimente (Gamification, interaktive Templates, KI-Assistent) jeweils mit Hypothese, Umsetzung und Erfolgsmetrik.'
+        }
+      },
+      COT: {
+        key: 'COT',
+        name: 'Chain-of-Thought (CoT)',
+        fullName: 'Problem · Constraints · Step-by-Step Reasoning',
+        idealFor: 'Logikrätsel, komplexe Analysen, Mathematik & Programmierung',
+        description: 'Zwingt das Sprachmodell zu einer nachvollziehbaren Schritt-für-Schritt-Herleitung vor der Lösung.',
+        fields: [
+          {
+            id: 'problem',
+            label: 'Problemstellung / Aufgabe',
+            hint: 'Beschreibe das logische Problem, die Architekturfrage oder den Code-Kontext.',
+            placeholder: 'z. B. Optimiere die folgende SQL-Abfrage auf Performance und verhindere N+1-Probleme...',
+            rows: 3,
+            chips: ['Code-Review & Refactoring', 'Architektur-Entscheidung', 'Root-Cause-Analyse', 'Komplexe Kalkulation']
+          },
+          {
+            id: 'constraints',
+            label: 'Randbedingungen & Regeln',
+            hint: 'Tech-Stack, Einschränkungen, Edge-Cases oder geltende Regeln.',
+            placeholder: 'z. B. PostgreSQL 16, Latenz unter 50ms erforderlich, keine externen Libraries verwenden.',
+            rows: 2,
+            chips: ['Clean Code & TypeScript', 'Edge-Cases berücksichtigen', 'Zeit- & Speicherkomplexität angeben', 'DSGVO-konform']
+          },
+          {
+            id: 'reasoning_guide',
+            label: 'Schritt-für-Schritt-Anweisung (CoT-Trigger)',
+            hint: 'Definiere die Denkschritte, die das Modell vor der finalen Antwort durchlaufen muss.',
+            placeholder: 'Denke Schritt für Schritt: 1. Analysiere den Ist-Zustand. 2. Identifiziere Engpässe. 3. Entwickle die Lösung. 4. Verifiziere gegen Edge-Cases.',
+            rows: 3,
+            chips: ['Denke Schritt für Schritt', 'Prüfe erst alle Annahmen', 'Vergleiche 2 Lösungswege', 'Zeige Zwischenschritte explizit']
+          }
+        ],
+        example: {
+          problem: 'Wir planen die Migration einer monolithischen Node.js-API (OrderSync-API) auf eine ereignisgesteuerte Architektur, da Lastspitzen regelmäßig zu Timeouts führen.',
+          constraints: 'Kleines Entwicklerteam (4 Personen), AWS-Infrastruktur vorhanden, Zero-Downtime während der Migration zwingend erforderlich.',
+          reasoning_guide: 'Analysiere das Problem Schritt für Schritt, bevor du eine Architekturempfehlung gibst:\n1. Identifiziere die größten Risiken einer verteilten Architektur für ein 4er-Team.\n2. Bewerte zwei Alternativen (z. B. Modularer Monolith vs. SQS/Lambda-Worker).\n3. Entwirf einen phasenweisen Migrationsplan ohne Downtime.'
+        }
+      }
+    };
+
+    const ENCODING_OPTIONS = [
+      { key: 'PLAIN', label: 'Fließtext', hint: 'Standard-Fließtext: Direkt kopierbar für schnelle Chat-Anfragen.' },
+      { key: 'MARKDOWN', label: 'Markdown', hint: 'Markdown-Struktur: Klare ### Überschriften – ideal für GPT & Gemini.' },
+      { key: 'XML', label: 'XML-Tags', hint: 'XML-Tagging: Trennt Kontext & Instruktionen strikt – optimal für Claude & System-Prompts.' },
+      { key: 'JSON', label: 'JSON', hint: 'JSON-Schema: Maschinenlesbares Objekt für API-Calls & Entwickler-Workflows.' },
+      { key: 'BASE64', label: 'Base64 / Link', hint: 'Base64 & Share-Link: Kodierter Zustand zum Teilen oder Archivieren des Prompts.' }
+    ];
+
+    const PROVIDER_CONFIG = {
+      gemini: {
+        label: 'Google Gemini',
+        defaultModel: 'gemini-3-flash-preview',
+        models: ['gemini-3-flash-preview', 'gemini-2.5-flash'],
+        placeholder: 'AIza...',
+        helpUrl: 'https://aistudio.google.com/app/apikey',
+        helpText: 'Key in Google AI Studio erstellen'
+      },
+      openai: {
+        label: 'OpenAI',
+        defaultModel: 'gpt-4o-mini',
+        models: ['gpt-4o-mini', 'gpt-4o'],
+        placeholder: 'sk-...',
+        helpUrl: 'https://platform.openai.com/api-keys',
+        helpText: 'Key im OpenAI Dashboard erstellen'
+      },
+      anthropic: {
+        label: 'Anthropic Claude',
+        defaultModel: 'claude-3-5-sonnet-latest',
+        models: ['claude-3-5-sonnet-latest', 'claude-3-5-haiku-latest'],
+        placeholder: 'sk-ant-...',
+        helpUrl: 'https://console.anthropic.com/settings/keys',
+        helpText: 'Key in der Anthropic Console erstellen'
+      }
+    };
+
+    const INITIAL_VAULT_ITEMS = [
+      {
+        id: 'lib-seed-1',
+        title: 'B2B Outreach E-Mail Kampagne',
+        category: 'Marketing',
+        framework: 'COSTAR',
+        updatedAt: '01.12.2026',
+        values: { ...FRAMEWORKS.COSTAR.example },
+        modifiers: { clarify: true, noHallucination: true, noFluff: false, selfCritique: false }
+      },
+      {
+        id: 'lib-seed-2',
+        title: 'Architektur- & Migrations-Analyse',
+        category: 'Engineering',
+        framework: 'COT',
+        updatedAt: '30.11.2026',
+        values: { ...FRAMEWORKS.COT.example },
+        modifiers: { clarify: true, noHallucination: true, noFluff: false, selfCritique: true }
+      },
+      {
+        id: 'lib-seed-3',
+        title: 'Onboarding Aha-Moment Ideation',
+        category: 'Produkt',
+        framework: 'CRISPE',
+        updatedAt: '28.11.2026',
+        values: { ...FRAMEWORKS.CRISPE.example },
+        modifiers: { clarify: false, noHallucination: true, noFluff: true, selfCritique: false }
+      }
+    ];
+
+    const STORAGE_KEY = 'promptiger_lib_v1';
+    const BYOK_STORAGE_KEY = 'promptiger_byok_v1';
+
+    // Geometrisches Tiger-/Terminal-Markenicon
+    function PrompTigerLogo({ className = 'w-9 h-9' }) {
+      return (
+        <svg
+          viewBox="0 0 128 128"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className={className}
+          aria-label="PrompTiger Logo"
+        >
+          <rect x="6" y="6" width="116" height="116" rx="22" fill="#F8F9FA" />
+          <rect x="6" y="6" width="116" height="116" rx="22" stroke="#E2E8F0" strokeWidth="2" />
+          <polygon
+            points="44,68 84,68 84,104 44,104"
+            fill="#FFFFFF"
+            stroke="#1E293B"
+            strokeWidth="4.5"
+            strokeLinejoin="round"
+          />
+          <polygon
+            points="28,44 46,56 46,104 28,104"
+            fill="#FFA000"
+            stroke="#1E293B"
+            strokeWidth="4.5"
+            strokeLinejoin="round"
+          />
+          <polygon
+            points="100,44 82,56 82,104 100,104"
+            fill="#FFA000"
+            stroke="#1E293B"
+            strokeWidth="4.5"
+            strokeLinejoin="round"
+          />
+          <line x1="28" y1="74" x2="46" y2="88" stroke="#1E293B" strokeWidth="4" />
+          <line x1="46" y1="74" x2="28" y2="88" stroke="#1E293B" strokeWidth="4" />
+          <line x1="100" y1="74" x2="82" y2="88" stroke="#1E293B" strokeWidth="4" />
+          <line x1="82" y1="74" x2="100" y2="88" stroke="#1E293B" strokeWidth="4" />
+          <polygon
+            points="34,24 52,32 42,46 28,44"
+            fill="#FFA000"
+            stroke="#1E293B"
+            strokeWidth="4.5"
+            strokeLinejoin="round"
+          />
+          <polygon
+            points="94,24 76,32 86,46 100,44"
+            fill="#FFA000"
+            stroke="#1E293B"
+            strokeWidth="4.5"
+            strokeLinejoin="round"
+          />
+          <polygon
+            points="34,24 64,32 94,24 100,44 82,62 64,74 46,62 28,44"
+            fill="#FFA000"
+            stroke="#1E293B"
+            strokeWidth="4.5"
+            strokeLinejoin="round"
+          />
+          <polygon points="56,31 64,46 72,31 64,36" fill="#1E293B" />
+          <polygon points="40,47 55,49 49,54 39,51" fill="#1E293B" />
+          <polygon points="88,47 73,49 79,54 89,51" fill="#1E293B" />
+          <polygon points="31,55 43,60 36,65" fill="#1E293B" />
+          <polygon points="97,55 85,60 92,65" fill="#1E293B" />
+          <polygon points="59,58 69,58 64,65" fill="#1E293B" />
+          <path
+            d="M64 65V70M55 72C58 75 62 75 64 70C66 75 70 75 73 72"
+            stroke="#1E293B"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <polyline
+            points="51,80 61,87 51,94"
+            stroke="#1E293B"
+            strokeWidth="4.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <line
+            x1="65"
+            y1="95"
+            x2="78"
+            y2="95"
+            stroke="#1E293B"
+            strokeWidth="4.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+    }
+
+    // --- 2. LLM API HELPER (BYOK MULTI-PROVIDER) ---
+    async function callLLMAPI({ byok, userPrompt, systemInstruction = '', jsonSchema = null }) {
+      const provider = byok?.provider || 'gemini';
+      const apiKey = (byok?.apiKey || '').trim();
+      const model = (byok?.model || PROVIDER_CONFIG[provider]?.defaultModel || 'gemini-3-flash-preview').trim();
+
+      if (!apiKey) {
+        throw new Error('NO_API_KEY');
+      }
+
+      if (provider === 'gemini') {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          model
+        )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+        const payload = {
+          contents: [{ parts: [{ text: userPrompt }] }]
+        };
+
+        if (systemInstruction) {
+          payload.systemInstruction = { parts: [{ text: systemInstruction }] };
+        }
+
+        if (jsonSchema) {
+          payload.generationConfig = {
+            responseMimeType: 'application/json',
+            responseSchema: jsonSchema
+          };
+        }
+
+        const response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+          throw new Error(`Gemini API-Status ${response.status}`);
+        }
+
+        const data = await response.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) {
+          throw new Error('Keine Antwort vom Gemini-Modell erhalten.');
+        }
+        return text;
+      }
+
+      if (provider === 'openai') {
+        const messages = [];
+        if (systemInstruction) {
+          messages.push({ role: 'system', content: systemInstruction });
+        }
+        messages.push({ role: 'user', content: userPrompt });
+
+        const body = { model, messages };
+        if (jsonSchema) {
+          body.response_format = { type: 'json_object' };
+        }
+
+        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`
+          },
+          body: JSON.stringify(body)
+        });
+
+        if (!response.ok) {
+          throw new Error(`OpenAI API-Status ${response.status}`);
+        }
+        const data = await response.json();
+        const content = data?.choices?.[0]?.message?.content;
+        if (!content) throw new Error('Keine Antwort von OpenAI erhalten.');
+        return content;
+      }
+
+      if (provider === 'anthropic') {
+        const body = {
+          model,
+          max_tokens: 1500,
+          messages: [{ role: 'user', content: userPrompt }]
+        };
+        if (systemInstruction) {
+          body.system = systemInstruction;
+        }
+
+        const response = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': apiKey,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true'
+          },
+          body: JSON.stringify(body)
+        });
+
+        if (!response.ok) {
+          throw new Error(`Anthropic API-Status ${response.status}`);
+        }
+        const data = await response.json();
+        const textBlock = Array.isArray(data?.content)
+          ? data.content.find((b) => b.type === 'text')?.text
+          : '';
+        if (!textBlock) throw new Error('Keine Antwort von Claude erhalten.');
+        return textBlock;
+      }
+
+      throw new Error('Unbekannter Anbieter gewählt.');
+    }
+
+    // --- 3. HAUPTKOMPONENTE ---
+    function App() {
+      const [byok, setByok] = useState(() => {
+        try {
+          const saved = localStorage.getItem(BYOK_STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && typeof parsed === 'object') {
+              return {
+                provider: parsed.provider || 'gemini',
+                model: parsed.model || PROVIDER_CONFIG[parsed.provider || 'gemini'].defaultModel,
+                apiKey: parsed.apiKey || ''
+              };
+            }
+          }
+        } catch {
+          // Fallback
+        }
+        return {
+          provider: 'gemini',
+          model: PROVIDER_CONFIG.gemini.defaultModel,
+          apiKey: ''
+        };
+      });
+
+      const [isByokModalOpen, setIsByokModalOpen] = useState(false);
+      const [byokDraft, setByokDraft] = useState(byok);
+      const [byokTesting, setByokTesting] = useState(false);
+      const [byokTestStatus, setByokTestStatus] = useState(null);
+
+      useEffect(() => {
+        setByokDraft(byok);
+        try {
+          localStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(byok));
+        } catch {
+          // Speicherfehler ignorieren
+        }
+      }, [byok]);
+
+      const [activeFramework, setActiveFramework] = useState('COSTAR');
+      const [activeEncoding, setActiveEncoding] = useState('XML');
+      const [rightPanelTab, setRightPanelTab] = useState('SYNTHESIS');
+
+      const [values, setValues] = useState({ ...FRAMEWORKS.COSTAR.example });
+
+      const [modifiers, setModifiers] = useState({
+        clarify: true,
+        noHallucination: true,
+        noFluff: false,
+        selfCritique: false
+      });
+
+      const [expandingFieldId, setExpandingFieldId] = useState(null);
+      const [isFinderOpen, setIsFinderOpen] = useState(false);
+      const [finderQuery, setFinderQuery] = useState('');
+      const [finderLoading, setFinderLoading] = useState(false);
+      const [finderResult, setFinderResult] = useState(null);
+
+      const [simLoading, setSimLoading] = useState(false);
+      const [simOutput, setSimOutput] = useState('');
+      const [simError, setSimError] = useState('');
+
+      const [lib, setLib] = useState(() => {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          }
+        } catch {
+          // Fallback auf Seed-Daten
+        }
+        return INITIAL_VAULT_ITEMS;
+      });
+      const [isLibOpen, setIsLibOpen] = useState(false);
+      const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
+      const [saveTitle, setSaveTitle] = useState('');
+      const [saveCategory, setSaveCategory] = useState('Allgemein');
+      const [libSearch, setLibSearch] = useState('');
+      const [libFilterFw, setLibFilterFw] = useState('ALL');
+
+      const [copiedType, setCopiedType] = useState(null);
+      const [toast, setToast] = useState(null);
+      const toastTimerRef = useRef(null);
+
+      const showToast = (message, type = 'success') => {
+        setToast({ message, type });
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = setTimeout(() => setToast(null), 3200);
+      };
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(lib));
+        } catch {
+          // Speicherfehler ignorieren
+        }
+      }, [lib]);
+
+      useEffect(() => {
+        try {
+          const hash = window.location.hash;
+          if (hash && hash.includes('payload=')) {
+            const encoded = hash.split('payload=')[1].split('&')[0];
+            const jsonStr = decodeURIComponent(escape(atob(encoded)));
+            const parsed = JSON.parse(jsonStr);
+            if (parsed && parsed.fw && FRAMEWORKS[parsed.fw]) {
+              setActiveFramework(parsed.fw);
+              if (parsed.v) setValues(parsed.v);
+              if (parsed.m) setModifiers((prev) => ({ ...prev, ...parsed.m }));
+              showToast('Geteilter Prompt erfolgreich aus URL geladen!');
+            }
+          }
+        } catch {
+          // Ungültiger Hash wird ignoriert
+        }
+      }, []);
+
+      const activeModifierRules = useMemo(() => {
+        const rules = [];
+        if (modifiers.clarify) {
+          rules.push('Stelle vor der finalen Antwort gezielte Rückfragen, falls wichtige Informationen oder Annahmen fehlen.');
+        }
+        if (modifiers.noHallucination) {
+          rules.push('Kennzeichne Unsicherheiten bei Fakten explizit und erfinde keine Daten oder Quellen.');
+        }
+        if (modifiers.noFluff) {
+          rules.push('Beginne direkt mit dem angeforderten Ergebnis ohne einleitende Höflichkeitsfloskeln.');
+        }
+        if (modifiers.selfCritique) {
+          rules.push('Prüfe deine Antwort vor der Ausgabe kritisch auf Logikfehler, Vollständigkeit und Einhaltung aller Vorgaben.');
+        }
+        return rules;
+      }, [modifiers]);
+
+      const shareData = useMemo(() => {
+        const payload = {
+          fw: activeFramework,
+          v: values,
+          m: modifiers
+        };
+        const jsonStr = JSON.stringify(payload);
+        const base64 = btoa(unescape(encodeURIComponent(jsonStr)));
+        const baseUrl = window.location.href.split('#')[0];
+        return {
+          base64,
+          shareUrl: `${baseUrl}#payload=${base64}`
+        };
+      }, [activeFramework, values, modifiers]);
+
+      const synthesizedPrompt = useMemo(() => {
+        const fw = FRAMEWORKS[activeFramework];
+        const entries = fw.fields
+          .map((f) => ({
+            id: f.id,
+            label: f.label.split(' (')[0],
+            value: (values[f.id] || '').trim()
+          }))
+          .filter((e) => e.value.length > 0);
+
+        if (activeEncoding === 'BASE64') {
+          return `=== SHARE-LINK ===\n${shareData.shareUrl}\n\n=== BASE64-PAYLOAD ===\n${shareData.base64}`;
+        }
+
+        if (entries.length === 0 && activeModifierRules.length === 0) {
+          return '';
+        }
+
+        switch (activeEncoding) {
+          case 'PLAIN': {
+            let out = entries.map((e) => `${e.label}: ${e.value}`).join('\n\n');
+            if (activeModifierRules.length > 0) {
+              out += `\n\nWichtige Regeln:\n- ${activeModifierRules.join('\n- ')}`;
+            }
+            return out;
+          }
+          case 'MARKDOWN': {
+            let out = entries.map((e) => `### ${e.label}\n${e.value}`).join('\n\n');
+            if (activeModifierRules.length > 0) {
+              out += `\n\n### Leitplanken & Qualitätsregeln\n${activeModifierRules.map((r) => `- ${r}`).join('\n')}`;
+            }
+            return out;
+          }
+          case 'XML': {
+            let out = `<prompt framework="${fw.name}">\n`;
+            entries.forEach((e) => {
+              out += `  <${e.id}>\n    ${e.value.replace(/\n/g, '\n    ')}\n  </${e.id}>\n`;
+            });
+            if (activeModifierRules.length > 0) {
+              out += `  <constraints>\n${activeModifierRules.map((r) => `    <rule>${r}</rule>`).join('\n')}\n  </constraints>\n`;
+            }
+            out += `</prompt>`;
+            return out;
+          }
+          case 'JSON': {
+            const obj = {
+              framework: fw.name,
+              instructions: {},
+              constraints: activeModifierRules
+            };
+            entries.forEach((e) => {
+              obj.instructions[e.id] = e.value;
+            });
+            return JSON.stringify(obj, null, 2);
+          }
+          default:
+            return '';
+        }
+      }, [activeFramework, activeEncoding, values, activeModifierRules, shareData]);
+
+      const runnablePromptForLLM = useMemo(() => {
+        if (activeEncoding !== 'BASE64' && synthesizedPrompt) return synthesizedPrompt;
+        const fw = FRAMEWORKS[activeFramework];
+        const entries = fw.fields
+          .map((f) => ({
+            id: f.id,
+            value: (values[f.id] || '').trim()
+          }))
+          .filter((e) => e.value.length > 0);
+        if (entries.length === 0) return '';
+        let out = `<prompt framework="${fw.name}">\n`;
+        entries.forEach((e) => {
+          out += `  <${e.id}>${e.value}</${e.id}>\n`;
+        });
+        if (activeModifierRules.length > 0) {
+          out += `  <constraints>\n${activeModifierRules.map((r) => `    <rule>${r}</rule>`).join('\n')}\n  </constraints>\n`;
+        }
+        out += `</prompt>`;
+        return out;
+      }, [activeEncoding, synthesizedPrompt, activeFramework, values, activeModifierRules]);
+
+      const linterAnalysis = useMemo(() => {
+        const fw = FRAMEWORKS[activeFramework];
+        const filledFields = fw.fields.filter((f) => (values[f.id] || '').trim().length > 0);
+        const allUserText = fw.fields.map((f) => values[f.id] || '').join(' ').trim();
+
+        let score = Math.round((filledFields.length / fw.fields.length) * 60);
+        const items = [];
+
+        if (filledFields.length === fw.fields.length) {
+          score += 15;
+          items.push({
+            type: 'good',
+            text: `Alle ${fw.fields.length} Bausteine von ${fw.name} sind vollständig ausgefüllt.`
+          });
+        } else {
+          items.push({
+            type: 'warn',
+            text: `${fw.fields.length - filledFields.length} von ${fw.fields.length} Bausteinen sind noch leer – mehr Struktur führt zu präziseren Ergebnissen.`
+          });
+        }
+
+        if (allUserText.length >= 160) {
+          score += 10;
+          items.push({
+            type: 'good',
+            text: 'Gute Kontexttiefe: Ausreichend spezifische Informationen für das Modell.'
+          });
+        } else if (allUserText.length > 0) {
+          items.push({
+            type: 'info',
+            text: 'Tipp: Nutze „Magic Expand“ (mit eigenem API-Key), um kurze Stichworte zu präzisieren.'
+          });
+        }
+
+        const activeModCount = Object.values(modifiers).filter(Boolean).length;
+        score += activeModCount * 4;
+
+        const vagueWords = ['gut', 'schön', 'kurz', 'etwas', 'irgendwie', 'interessant', 'nett', 'toll'];
+        const foundVague = vagueWords.filter((w) => new RegExp(`\\b${w}\\b`, 'i').test(allUserText));
+        if (foundVague.length > 0) {
+          score -= 8;
+          items.push({
+            type: 'warn',
+            text: `Vage Begriffe gefunden („${foundVague.join('“, „')}“). Ersetze sie durch messbare Kriterien (z. B. „max. 120 Wörter“).`
+          });
+        }
+
+        score = Math.max(0, Math.min(100, score));
+        return { score, items };
+      }, [activeFramework, values, modifiers]);
+
+      const handleFrameworkSwitch = (fwKey, loadExample = false) => {
+        setActiveFramework(fwKey);
+        if (loadExample) {
+          setValues({ ...FRAMEWORKS[fwKey].example });
+        }
+      };
+
+      const handleFieldChange = (fieldId, val) => {
+        setValues((prev) => ({ ...prev, [fieldId]: val }));
+      };
+
+      const handleAppendChip = (fieldId, chipText) => {
+        setValues((prev) => {
+          const current = (prev[fieldId] || '').trim();
+          if (current.includes(chipText)) return prev;
+          return {
+            ...prev,
+            [fieldId]: current ? `${current} (${chipText})` : chipText
+          };
+        });
+      };
+
+      const promptMissingKey = () => {
+        setByokDraft(byok);
+        setByokTestStatus(null);
+        setIsByokModalOpen(true);
+        showToast('Bitte hinterlege zuerst deinen eigenen API-Key (BYOK).', 'warn');
+      };
+
+      const handleMagicExpand = async (field) => {
+        if (!byok.apiKey.trim()) {
+          promptMissingKey();
+          return;
+        }
+
+        const rawInput = (values[field.id] || '').trim();
+        if (!rawInput) {
+          showToast('Bitte gib zuerst ein paar Stichworte in das Feld ein.', 'warn');
+          return;
+        }
+
+        setExpandingFieldId(field.id);
+        try {
+          const fw = FRAMEWORKS[activeFramework];
+          const otherContext = fw.fields
+            .filter((f) => f.id !== field.id && values[f.id])
+            .map((f) => `${f.label}: ${values[f.id]}`)
+            .join('\n');
+
+          const systemPrompt =
+            'Du bist ein erfahrener Prompt-Engineering-Experte. Formuliere kurze Stichworte oder rohe Ideen eines Nutzers zu einem klaren, professionellen und präzisen Baustein für einen KI-Prompt aus. Antworte ausschließlich mit dem verbesserten Text auf Deutsch, ohne Anführungszeichen, ohne Einleitung und ohne Erklärungen.';
+
+          const userPrompt = `Framework: ${fw.name}\nBaustein: ${field.label} (${field.hint})\nBisheriger Kontext aus anderen Feldern:\n${otherContext || 'Noch keine'}\n\nNutzereingabe zum Ausformulieren:\n"${rawInput}"`;
+
+          const expandedText = await callLLMAPI({
+            byok,
+            userPrompt,
+            systemInstruction: systemPrompt
+          });
+          handleFieldChange(field.id, expandedText.trim());
+          showToast(`„${field.label.split(' (')[0]}“ mit KI präzisiert!`);
+        } catch (err) {
+          if (err?.message === 'NO_API_KEY') {
+            promptMissingKey();
+          } else {
+            showToast('KI-Erweiterung fehlgeschlagen. Prüfe deinen API-Key oder das Kontingent.', 'error');
+          }
+        } finally {
+          setExpandingFieldId(null);
+        }
+      };
+
+      const handleRunFrameworkFinder = async (e) => {
+        e.preventDefault();
+        if (!finderQuery.trim()) return;
+
+        if (!byok.apiKey.trim()) {
+          setIsFinderOpen(false);
+          promptMissingKey();
+          return;
+        }
+
+        setFinderLoading(true);
+        setFinderResult(null);
+
+        try {
+          const schema = {
+            type: 'OBJECT',
+            properties: {
+              recommendedFramework: {
+                type: 'STRING',
+                enum: ['RTF', 'COSTAR', 'CRISPE', 'COT']
+              },
+              reasoning: { type: 'STRING' },
+              suggestedFields: {
+                type: 'OBJECT',
+                properties: {
+                  role: { type: 'STRING' },
+                  task: { type: 'STRING' },
+                  format: { type: 'STRING' },
+                  context: { type: 'STRING' },
+                  objective: { type: 'STRING' },
+                  style: { type: 'STRING' },
+                  tone: { type: 'STRING' },
+                  audience: { type: 'STRING' },
+                  response: { type: 'STRING' },
+                  capacity: { type: 'STRING' },
+                  insight: { type: 'STRING' },
+                  statement: { type: 'STRING' },
+                  personality: { type: 'STRING' },
+                  experiment: { type: 'STRING' },
+                  problem: { type: 'STRING' },
+                  constraints: { type: 'STRING' },
+                  reasoning_guide: { type: 'STRING' }
+                }
+              }
+            },
+            required: ['recommendedFramework', 'reasoning', 'suggestedFields']
+          };
+
+          const systemPrompt = `Du bist ein Prompt-Architekt. Analysiere das Anliegen des Nutzers und wähle das beste Framework:
+- RTF (role, task, format): Schnelle Alltagsaufgaben, Zusammenfassungen, klare Arbeitsanweisungen.
+- COSTAR (context, objective, style, tone, audience, response): Komplexe Texte, Marketing, E-Mails, zielgruppengerechte Inhalte.
+- CRISPE (capacity, insight, statement, personality, experiment): Kreative Brainstormings, Strategien, Ideen-Varianten.
+- COT (problem, constraints, reasoning_guide): Logik, Analyse, Mathematik, Architektur, Programmierung.
+
+Begründe deine Wahl knapp auf Deutsch und fülle die passenden Felder für das gewählte Framework bereits sinnvoll und hochwertig auf Deutsch vor. Gib reines JSON zurück.`;
+
+          const rawJson = await callLLMAPI({
+            byok,
+            userPrompt: `Nutzervorhaben: "${finderQuery}"`,
+            systemInstruction: systemPrompt,
+            jsonSchema: schema
+          });
+
+          const cleaned = rawJson.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+          const parsed = JSON.parse(cleaned);
+          setFinderResult(parsed);
+        } catch (err) {
+          if (err?.message === 'NO_API_KEY') {
+            setIsFinderOpen(false);
+            promptMissingKey();
+          } else {
+            showToast('KI-Analyse fehlgeschlagen. Du kannst auch direkt ein Framework auswählen.', 'error');
+          }
+        } finally {
+          setFinderLoading(false);
+        }
+      };
+
+      const applyFinderSuggestion = () => {
+        if (!finderResult) return;
+        const fwKey = finderResult.recommendedFramework;
+        const fwDef = FRAMEWORKS[fwKey];
+        const nextValues = {};
+        fwDef.fields.forEach((f) => {
+          if (finderResult.suggestedFields && finderResult.suggestedFields[f.id]) {
+            nextValues[f.id] = finderResult.suggestedFields[f.id];
+          }
+        });
+        setActiveFramework(fwKey);
+        setValues(nextValues);
+        setIsFinderOpen(false);
+        showToast(`${fwDef.name} ausgewählt und Entwurf übernommen!`);
+      };
+
+      const handleSimulatePrompt = async () => {
+        if (!byok.apiKey.trim()) {
+          promptMissingKey();
+          return;
+        }
+
+        if (!runnablePromptForLLM.trim()) {
+          showToast('Bitte fülle zuerst mindestens einen Baustein aus.', 'warn');
+          return;
+        }
+
+        setSimLoading(true);
+        setSimError('');
+        setSimOutput('');
+
+        try {
+          const responseText = await callLLMAPI({
+            byok,
+            userPrompt: runnablePromptForLLM
+          });
+          setSimOutput(responseText);
+        } catch (err) {
+          if (err?.message === 'NO_API_KEY') {
+            promptMissingKey();
+          } else {
+            setSimError('Die Simulation konnte nicht durchgeführt werden. Bitte prüfe deinen API-Key und das Modell.');
+          }
+        } finally {
+          setSimLoading(false);
+        }
+      };
+
+      const handleTestByokConnection = async () => {
+        if (!byokDraft.apiKey.trim()) {
+          setByokTestStatus({ ok: false, message: 'Bitte zuerst einen API-Key eingeben.' });
+          return;
+        }
+        setByokTesting(true);
+        setByokTestStatus(null);
+        try {
+          await callLLMAPI({
+            byok: byokDraft,
+            userPrompt: 'Antworte nur mit dem Wort: OK'
+          });
+          setByokTestStatus({
+            ok: true,
+            message: `Verbindung zu ${PROVIDER_CONFIG[byokDraft.provider]?.label} (${byokDraft.model}) erfolgreich!`
+          });
+        } catch {
+          setByokTestStatus({
+            ok: false,
+            message: 'Verbindung fehlgeschlagen. Bitte API-Key, Modellnamen oder Browser-Zugriff prüfen.'
+          });
+        } finally {
+          setByokTesting(false);
+        }
+      };
+
+      const copyToClipboard = async (text, type) => {
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const el = document.createElement('textarea');
+          el.value = text;
+          document.body.appendChild(el);
+          el.select();
+          document.execCommand('copy');
+          document.body.removeChild(el);
+        }
+        setCopiedType(type);
+        showToast(type === 'LINK' ? 'Share-Link in die Zwischenablage kopiert!' : 'Prompt in die Zwischenablage kopiert!');
+        setTimeout(() => setCopiedType(null), 2000);
+      };
+
+      const openSaveDialog = () => {
+        const firstNonEmpty = Object.values(values).find((v) => v && v.trim()) || '';
+        const autoTitle = firstNonEmpty
+          ? firstNonEmpty.slice(0, 45) + (firstNonEmpty.length > 45 ? '...' : '')
+          : `${FRAMEWORKS[activeFramework].name} Vorlage`;
+        setSaveTitle(autoTitle);
+        setIsSaveModalOpen(true);
+      };
+
+      const handleSaveToLib = (e) => {
+        e.preventDefault();
+        const newItem = {
+          id: `lib-${Date.now()}`,
+          title: saveTitle.trim() || `${FRAMEWORKS[activeFramework].name} Prompt`,
+          category: saveCategory.trim() || 'Allgemein',
+          framework: activeFramework,
+          updatedAt: new Date().toLocaleDateString('de-DE'),
+          values: { ...values },
+          modifiers: { ...modifiers }
+        };
+        setLib((prev) => [newItem, ...prev]);
+        setIsSaveModalOpen(false);
+        showToast('Prompt in der lokalen Prompt Lib gespeichert!');
+      };
+
+      const handleExportLibJson = () => {
+        const blob = new Blob([JSON.stringify(lib, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `promptiger-lib-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Prompt Lib als JSON-Backup heruntergeladen');
+      };
+
+      const filteredLib = useMemo(() => {
+        return lib.filter((item) => {
+          const matchesFw = libFilterFw === 'ALL' || item.framework === libFilterFw;
+          const q = libSearch.toLowerCase().trim();
+          const matchesQuery =
+            !q ||
+            item.title.toLowerCase().includes(q) ||
+            item.category.toLowerCase().includes(q) ||
+            Object.values(item.values || {}).some((v) => String(v).toLowerCase().includes(q));
+          return matchesFw && matchesQuery;
+        });
+      }, [lib, libFilterFw, libSearch]);
+
+      const renderPreviewContent = () => {
+        if (!synthesizedPrompt) {
+          return (
+            <span className="text-slate-500 italic">
+              // Fülle links die Bausteine aus, um deinen strukturierten Prompt live zu generieren...
+            </span>
+          );
+        }
+        return <span>{synthesizedPrompt}</span>;
+      };
+
+      const currentFw = FRAMEWORKS[activeFramework];
+      const currentEncodingMeta = ENCODING_OPTIONS.find((e) => e.key === activeEncoding);
+      const charCount = synthesizedPrompt.length;
+      const estTokens = Math.ceil(charCount / 4);
+      const hasApiKey = Boolean(byok.apiKey && byok.apiKey.trim());
+
+      return (
+        <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+          {/* TOP NAVIGATION */}
+          <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 shrink-0">
+              <PrompTigerLogo className="w-9 h-9 rounded-xl shadow-sm shrink-0" />
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="font-bold text-base sm:text-lg tracking-tight text-slate-900 whitespace-nowrap">
+                  Promp<span className="text-amber-600">T</span>iger
+                </span>
+                <span className="hidden md:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+                  Studio
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setByokDraft(byok);
+                  setByokTestStatus(null);
+                  setIsByokModalOpen(true);
+                }}
+                className={`h-9 inline-flex items-center gap-1.5 px-3 text-xs sm:text-sm font-medium rounded-lg transition-colors border whitespace-nowrap ${
+                  hasApiKey
+                    ? 'text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'
+                    : 'text-slate-700 bg-slate-100 hover:bg-slate-200/80 border-slate-200/70'
+                }`}
+                title="Eigenen API-Key (BYOK) lokal im Browser verwalten"
+              >
+                <IconKeyRound className={`w-4 h-4 shrink-0 ${hasApiKey ? 'text-emerald-600' : 'text-amber-600'}`} />
+                <span className="hidden sm:inline">{hasApiKey ? 'API-Key aktiv' : 'API-Key'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsFinderOpen(true)}
+                className="h-9 inline-flex items-center gap-1.5 px-3 text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors border border-indigo-200/80 whitespace-nowrap"
+              >
+                <IconCompass className="w-4 h-4 text-indigo-600 shrink-0" />
+                <span>Assistent</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleFrameworkSwitch(activeFramework, true);
+                  showToast(`Praxisbeispiel für ${currentFw.name} eingefügt`);
+                }}
+                className="h-9 inline-flex items-center gap-1.5 px-3 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200/80 rounded-lg transition-colors border border-slate-200/70 whitespace-nowrap"
+                title="Füllt die Felder des aktuellen Frameworks mit einem fertigen Praxisbeispiel"
+              >
+                <IconSparkles className="w-4 h-4 text-amber-500 shrink-0" />
+                <span>Beispiel</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsLibOpen(true)}
+                className="h-9 inline-flex items-center gap-1.5 px-3 text-xs sm:text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors shadow-sm whitespace-nowrap"
+              >
+                <IconBookOpen className="w-4 h-4 shrink-0" />
+                <span>Prompt Lib</span>
+                <span className="px-1.5 py-0.5 text-[11px] leading-none bg-slate-700 text-slate-200 rounded-full">
+                  {lib.length}
+                </span>
+              </button>
+            </div>
+          </header>
+
+          {/* HAUPTBEREICH */}
+          <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* LINKE SPALTE */}
+            <section className="lg:col-span-7 flex flex-col gap-5">
+              <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <span className="w-5 h-5 rounded-full bg-indigo-50 text-indigo-600 inline-flex items-center justify-center text-[11px] font-bold">
+                      1
+                    </span>
+                    Prompt-Framework wählen
+                  </span>
+                  <span className="text-xs font-medium text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-md border border-indigo-100">
+                    Ideal für: {currentFw.idealFor}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1 bg-slate-100 rounded-xl border border-slate-200/60">
+                  {Object.values(FRAMEWORKS).map((fw) => {
+                    const isSelected = activeFramework === fw.key;
+                    return (
+                      <button
+                        key={fw.key}
+                        type="button"
+                        onClick={() => handleFrameworkSwitch(fw.key, false)}
+                        className={`py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
+                          isSelected
+                            ? 'bg-white text-indigo-600 shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {fw.name}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-slate-500 mt-2.5 flex items-center gap-1.5">
+                  <IconLightbulb className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span>{currentFw.description}</span>
+                </p>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-5 pb-3 border-b border-slate-100">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <span className="w-5 h-5 rounded-full bg-indigo-50 text-indigo-600 inline-flex items-center justify-center text-[11px] font-bold">
+                      2
+                    </span>
+                    Bausteine ausfüllen ({currentFw.fullName})
+                  </span>
+                </div>
+
+                <div className="space-y-6">
+                  {currentFw.fields.map((field) => {
+                    const isExpanding = expandingFieldId === field.id;
+                    return (
+                      <div key={field.id} className="group">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                          <div>
+                            <label
+                              htmlFor={`field_${field.id}`}
+                              className="text-sm font-semibold text-slate-800 mr-2"
+                            >
+                              {field.label}
+                            </label>
+                            <span className="text-xs text-slate-400">{field.hint}</span>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={isExpanding}
+                            onClick={() => handleMagicExpand(field)}
+                            className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200/70 transition-colors disabled:opacity-50"
+                            title={
+                              hasApiKey
+                                ? 'Formuliert Stichworte mit deinem API-Key professionell aus'
+                                : 'Erfordert deinen eigenen API-Key (BYOK)'
+                            }
+                          >
+                            {isExpanding ? (
+                              <IconLoader2 className="w-3.5 h-3.5" />
+                            ) : (
+                              <IconWand2 className="w-3.5 h-3.5" />
+                            )}
+                            <span>{isExpanding ? 'Formuliere...' : 'Magic Expand'}</span>
+                          </button>
+                        </div>
+
+                        <textarea
+                          id={`field_${field.id}`}
+                          rows={field.rows}
+                          value={values[field.id] || ''}
+                          onChange={(e) => handleFieldChange(field.id, e.target.value)}
+                          placeholder={field.placeholder}
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all resize-y"
+                        />
+
+                        {field.chips && field.chips.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                            {field.chips.map((chip) => (
+                              <button
+                                key={chip}
+                                type="button"
+                                onClick={() => handleAppendChip(field.id, chip)}
+                                className="text-[11px] font-medium px-2.5 py-1 rounded-md bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 border border-slate-200/70 hover:border-indigo-200 transition-colors"
+                              >
+                                + {chip}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 mb-3">
+                  <span className="w-5 h-5 rounded-full bg-indigo-50 text-indigo-600 inline-flex items-center justify-center text-[11px] font-bold">
+                    3
+                  </span>
+                  Qualitäts- & Leitplanken-Modifikatoren
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 hover:border-indigo-300 cursor-pointer transition-colors bg-slate-50/50">
+                    <input
+                      type="checkbox"
+                      checked={modifiers.clarify}
+                      onChange={(e) => setModifiers((p) => ({ ...p, clarify: e.target.checked }))}
+                      className="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
+                    />
+                    <div>
+                      <span className="block text-xs font-semibold text-slate-800">Rückfragen erlauben</span>
+                      <span className="block text-[11px] text-slate-500 leading-tight mt-0.5">
+                        KI fragt gezielt nach, falls Informationen fehlen
+                      </span>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 hover:border-indigo-300 cursor-pointer transition-colors bg-slate-50/50">
+                    <input
+                      type="checkbox"
+                      checked={modifiers.noHallucination}
+                      onChange={(e) =>
+                        setModifiers((p) => ({ ...p, noHallucination: e.target.checked }))
+                      }
+                      className="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
+                    />
+                    <div>
+                      <span className="block text-xs font-semibold text-slate-800">Anti-Halluzination</span>
+                      <span className="block text-[11px] text-slate-500 leading-tight mt-0.5">
+                        Unsicherheiten bei Fakten explizit benennen
+                      </span>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 hover:border-indigo-300 cursor-pointer transition-colors bg-slate-50/50">
+                    <input
+                      type="checkbox"
+                      checked={modifiers.noFluff}
+                      onChange={(e) => setModifiers((p) => ({ ...p, noFluff: e.target.checked }))}
+                      className="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
+                    />
+                    <div>
+                      <span className="block text-xs font-semibold text-slate-800">Direkter Start</span>
+                      <span className="block text-[11px] text-slate-500 leading-tight mt-0.5">
+                        Keine Einleitungsfloskeln („Gerne helfe ich...“)
+                      </span>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 hover:border-indigo-300 cursor-pointer transition-colors bg-slate-50/50">
+                    <input
+                      type="checkbox"
+                      checked={modifiers.selfCritique}
+                      onChange={(e) => setModifiers((p) => ({ ...p, selfCritique: e.target.checked }))}
+                      className="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
+                    />
+                    <div>
+                      <span className="block text-xs font-semibold text-slate-800">Selbstkritik-Check</span>
+                      <span className="block text-[11px] text-slate-500 leading-tight mt-0.5">
+                        Antwort vor Ausgabe auf Logik & Regeln prüfen
+                      </span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+            </section>
+
+            {/* RECHTE SPALTE */}
+            <section className="lg:col-span-5 lg:sticky lg:top-20 flex flex-col gap-5">
+              <div className="bg-slate-900 text-slate-100 rounded-2xl shadow-xl border border-slate-800 overflow-hidden flex flex-col">
+                <div className="px-4 py-3 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
+                  </div>
+
+                  <div className="flex items-center bg-slate-900 p-1 rounded-lg border border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setRightPanelTab('SYNTHESIS')}
+                      className={`px-3 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                        rightPanelTab === 'SYNTHESIS'
+                          ? 'bg-slate-800 text-white shadow-xs'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <IconCode2 className="w-3.5 h-3.5 text-indigo-400" />
+                      <span>Prompt & Encoding</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRightPanelTab('SIMULATE')}
+                      className={`px-3 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                        rightPanelTab === 'SIMULATE'
+                          ? 'bg-indigo-600 text-white shadow-xs'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <IconPlay className="w-3.5 h-3.5" />
+                      <span>Live-Test</span>
+                    </button>
+                  </div>
+                </div>
+
+                {rightPanelTab === 'SYNTHESIS' ? (
+                  <>
+                    <div className="px-4 py-2.5 bg-slate-900/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1 overflow-x-auto max-w-full">
+                        {ENCODING_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => setActiveEncoding(opt.key)}
+                            className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                              activeEncoding === opt.key
+                                ? 'bg-indigo-600 text-white shadow-xs'
+                                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="px-4 py-2 bg-slate-800/40 border-b border-slate-800 text-[11px] text-slate-400 flex items-center justify-between gap-2">
+                      <span>{currentEncodingMeta?.hint}</span>
+                      <span className="font-mono text-slate-400 shrink-0">
+                        {charCount} Zeichen · ~{estTokens} Tokens
+                      </span>
+                    </div>
+
+                    <div className="p-4 sm:p-5 font-mono text-xs sm:text-[13px] leading-relaxed min-h-[320px] max-h-[460px] overflow-y-auto whitespace-pre-wrap break-words text-slate-200">
+                      {renderPreviewContent()}
+                    </div>
+
+                    <div className="p-4 bg-slate-950/70 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setValues({});
+                            setSimOutput('');
+                            showToast('Alle Eingabefelder geleert');
+                          }}
+                          className="px-2.5 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition-colors inline-flex items-center gap-1"
+                          title="Formular zurücksetzen"
+                        >
+                          <IconRotateCcw className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">Leeren</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => copyToClipboard(shareData.shareUrl, 'LINK')}
+                          className="px-2.5 py-2 rounded-lg text-xs font-medium text-slate-300 bg-slate-800/80 hover:bg-slate-800 border border-slate-700 transition-colors inline-flex items-center gap-1.5"
+                          title="Erzeugt einen kodierten Share-Link mit allen aktuellen Eingaben"
+                        >
+                          {copiedType === 'LINK' ? (
+                            <IconCheck className="w-3.5 h-3.5 text-emerald-400" />
+                          ) : (
+                            <IconShare2 className="w-3.5 h-3.5 text-indigo-400" />
+                          )}
+                          <span>Share-Link</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={openSaveDialog}
+                          className="px-2.5 py-2 rounded-lg text-xs font-medium text-slate-300 bg-slate-800/80 hover:bg-slate-800 border border-slate-700 transition-colors inline-flex items-center gap-1.5"
+                        >
+                          <IconBookmarkPlus className="w-3.5 h-3.5 text-indigo-400" />
+                          <span>Speichern</span>
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(synthesizedPrompt, 'PROMPT')}
+                        disabled={!synthesizedPrompt}
+                        className="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 transition-all shadow-lg shadow-indigo-600/25 inline-flex items-center gap-2"
+                      >
+                        {copiedType === 'PROMPT' ? (
+                          <>
+                            <IconCheck className="w-4 h-4" />
+                            <span>Kopiert!</span>
+                          </>
+                        ) : (
+                          <>
+                            <IconCopy className="w-4 h-4" />
+                            <span>Prompt kopieren</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex flex-col min-h-[420px]">
+                    <div className="px-4 py-3 bg-indigo-950/40 border-b border-slate-800 flex items-center justify-between gap-2">
+                      <span className="text-xs text-indigo-200">
+                        {hasApiKey
+                          ? `Testet mit ${PROVIDER_CONFIG[byok.provider]?.label} (${byok.model}).`
+                          : 'Erfordert deinen eigenen API-Key (BYOK).'}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={simLoading || !runnablePromptForLLM}
+                        onClick={handleSimulatePrompt}
+                        className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 inline-flex items-center gap-1.5 shadow-sm transition-colors"
+                      >
+                        {simLoading ? (
+                          <>
+                            <IconLoader2 className="w-3.5 h-3.5" />
+                            <span>Generiere Antwort...</span>
+                          </>
+                        ) : (
+                          <>
+                            <IconPlay className="w-3.5 h-3.5" />
+                            <span>Prompt jetzt testen</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    <div className="flex-1 p-5 overflow-y-auto max-h-[440px] text-sm leading-relaxed">
+                      {simLoading && (
+                        <div className="flex flex-col items-center justify-center h-64 text-slate-400 gap-3">
+                          <IconLoader2 className="w-7 h-7 text-indigo-400" />
+                          <p className="text-xs">Das Modell verarbeitet deinen strukturierten Prompt...</p>
+                        </div>
+                      )}
+
+                      {!simLoading && simError && (
+                        <div className="p-4 rounded-xl bg-rose-950/50 border border-rose-800 text-rose-200 text-xs flex items-start gap-2.5">
+                          <IconAlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                          <span>{simError}</span>
+                        </div>
+                      )}
+
+                      {!simLoading && !simError && !simOutput && (
+                        <div className="flex flex-col items-center justify-center h-64 text-center text-slate-400 px-4">
+                          <IconSparkles className="w-8 h-8 text-indigo-400/70 mb-2" />
+                          <p className="text-xs font-medium text-slate-300">
+                            {hasApiKey ? 'Bereit für den Live-Test' : 'Eigener API-Key erforderlich'}
+                          </p>
+                          <p className="text-xs text-slate-500 mt-1 max-w-xs">
+                            {hasApiKey
+                              ? 'Klicke oben auf „Prompt jetzt testen“, um zu prüfen, wie das Modell auf deine Struktur reagiert.'
+                              : 'Hinterlege deinen persönlichen API-Key über den Button „API-Key“ oben rechts. Alle lokalen Funktionen laufen auch ohne Key.'}
+                          </p>
+                        </div>
+                      )}
+
+                      {!simLoading && simOutput && (
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                            <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-400">
+                              ✓ Modellantwort
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => copyToClipboard(simOutput, 'PROMPT')}
+                              className="text-xs text-slate-400 hover:text-white inline-flex items-center gap-1"
+                            >
+                              <IconCopy className="w-3.5 h-3.5" />
+                              <span>Antwort kopieren</span>
+                            </button>
+                          </div>
+                          <div className="whitespace-pre-wrap text-slate-200 text-xs sm:text-sm font-sans leading-relaxed">
+                            {simOutput}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <IconGauge className="w-4 h-4 text-indigo-600" />
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Prompt-Linter & Qualitäts-Score
+                    </h3>
+                  </div>
+                  <span
+                    className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                      linterAnalysis.score >= 80
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : linterAnalysis.score >= 50
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-rose-100 text-rose-800'
+                    }`}
+                  >
+                    {linterAnalysis.score} / 100
+                  </span>
+                </div>
+
+                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-3">
+                  <div
+                    className={`h-full transition-all duration-300 rounded-full ${
+                      linterAnalysis.score >= 80
+                        ? 'bg-emerald-500'
+                        : linterAnalysis.score >= 50
+                        ? 'bg-amber-500'
+                        : 'bg-rose-500'
+                    }`}
+                    style={{ width: `${linterAnalysis.score}%` }}
+                  />
+                </div>
+
+                <ul className="space-y-2 text-xs text-slate-600">
+                  {linterAnalysis.items.map((item, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      {item.type === 'good' && (
+                        <IconCheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                      )}
+                      {item.type === 'warn' && (
+                        <IconAlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                      )}
+                      {item.type === 'info' && (
+                        <IconInfo className="w-3.5 h-3.5 text-indigo-500 shrink-0 mt-0.5" />
+                      )}
+                      <span>{item.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          </main>
+
+          {/* MODAL: BYOK API-KEY */}
+          {isByokModalOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+              <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
+                <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <IconKeyRound className="w-5 h-5 text-amber-400" />
+                    <div>
+                      <h2 className="font-bold text-base">Eigener API-Key (BYOK)</h2>
+                      <p className="text-[11px] text-slate-400">
+                        Wird ausschließlich lokal im Browser gespeichert
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsByokModalOpen(false)}
+                    className="p-1 rounded-lg hover:bg-white/10 transition-colors"
+                  >
+                    <IconX className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="p-5 space-y-4">
+                  <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 text-xs text-amber-950 flex items-start gap-2.5">
+                    <IconShieldCheck className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="font-semibold">Kein App-eigener Key · Volle Kosten- & Datenkontrolle</p>
+                      <p className="text-amber-900/80 leading-relaxed">
+                        Alle Frameworks, Kodierungen, der Prompt-Linter und die Prompt Lib funktionieren auch{' '}
+                        <strong>ohne API-Key</strong>. Für <em>Magic Expand</em>, den <em>Assistenten</em> und den{' '}
+                        <em>Live-Test</em> nutzt du deinen eigenen Key direkt vom Anbieter.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Anbieter</label>
+                      <select
+                        value={byokDraft.provider}
+                        onChange={(e) => {
+                          const nextProvider = e.target.value;
+                          setByokDraft((prev) => ({
+                            ...prev,
+                            provider: nextProvider,
+                            model: PROVIDER_CONFIG[nextProvider]?.defaultModel || ''
+                          }));
+                          setByokTestStatus(null);
+                        }}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                      >
+                        {Object.entries(PROVIDER_CONFIG).map(([key, cfg]) => (
+                          <option key={key} value={key}>
+                            {cfg.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Modell</label>
+                      <input
+                        type="text"
+                        list="byok-models-list"
+                        value={byokDraft.model}
+                        onChange={(e) => {
+                          setByokDraft((prev) => ({ ...prev, model: e.target.value }));
+                          setByokTestStatus(null);
+                        }}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-mono focus:outline-none focus:border-indigo-500"
+                      />
+                      <datalist id="byok-models-list">
+                        {(PROVIDER_CONFIG[byokDraft.provider]?.models || []).map((m) => (
+                          <option key={m} value={m} />
+                        ))}
+                      </datalist>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-semibold text-slate-700">API-Key</label>
+                      {PROVIDER_CONFIG[byokDraft.provider]?.helpUrl && (
+                        <a
+                          href={PROVIDER_CONFIG[byokDraft.provider].helpUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1"
+                        >
+                          <span>{PROVIDER_CONFIG[byokDraft.provider].helpText}</span>
+                          <IconExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+                    <input
+                      type="password"
+                      value={byokDraft.apiKey}
+                      onChange={(e) => {
+                        setByokDraft((prev) => ({ ...prev, apiKey: e.target.value }));
+                        setByokTestStatus(null);
+                      }}
+                      placeholder={PROVIDER_CONFIG[byokDraft.provider]?.placeholder || 'API-Key einfügen...'}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                    />
+                  </div>
+
+                  {byokTestStatus && (
+                    <div
+                      className={`p-3 rounded-xl text-xs flex items-start gap-2 border ${
+                        byokTestStatus.ok
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                          : 'bg-rose-50 border-rose-200 text-rose-900'
+                      }`}
+                    >
+                      {byokTestStatus.ok ? (
+                        <IconCheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      ) : (
+                        <IconAlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                      )}
+                      <span>{byokTestStatus.message}</span>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={byokTesting}
+                        onClick={handleTestByokConnection}
+                        className="px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 inline-flex items-center gap-1.5"
+                      >
+                        {byokTesting && <IconLoader2 className="w-3.5 h-3.5" />}
+                        <span>Verbindung testen</span>
+                      </button>
+
+                      {byok.apiKey && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const cleared = { ...byokDraft, apiKey: '' };
+                            setByokDraft(cleared);
+                            setByok(cleared);
+                            setByokTestStatus(null);
+                            showToast('API-Key aus diesem Browser entfernt');
+                          }}
+                          className="px-3 py-2 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50"
+                        >
+                          Key löschen
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsByokModalOpen(false)}
+                        className="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100"
+                      >
+                        Schließen
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setByok({
+                            provider: byokDraft.provider,
+                            model: byokDraft.model.trim() || PROVIDER_CONFIG[byokDraft.provider].defaultModel,
+                            apiKey: byokDraft.apiKey.trim()
+                          });
+                          setIsByokModalOpen(false);
+                          showToast('BYOK-Konfiguration lokal gespeichert');
+                        }}
+                        className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500"
+                      >
+                        Speichern
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL: KI-FRAMEWORK-FINDER */}
+          {isFinderOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+              <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-xl w-full overflow-hidden">
+                <div className="px-5 py-4 bg-gradient-to-r from-indigo-600 to-violet-600 text-white flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <IconCompass className="w-5 h-5" />
+                    <h2 className="font-bold text-base">KI-Framework-Finder</h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsFinderOpen(false)}
+                    className="p-1 rounded-lg hover:bg-white/20 transition-colors"
+                  >
+                    <IconX className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="p-5 space-y-4">
+                  <p className="text-xs sm:text-sm text-slate-600">
+                    Beschreibe dein Vorhaben in 1–2 Sätzen. Die KI wählt das optimale Framework (RTF, CO-STAR, CRISPE oder CoT) und erstellt direkt einen passenden Entwurf für dich.
+                  </p>
+
+                  <form onSubmit={handleRunFrameworkFinder} className="space-y-3">
+                    <textarea
+                      rows={3}
+                      value={finderQuery}
+                      onChange={(e) => setFinderQuery(e.target.value)}
+                      placeholder="z. B. Ich möchte eine Absage-E-Mail an einen Bewerber schreiben, die wertschätzend klingt, aber klar begründet, warum wir uns anders entschieden haben."
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                    />
+                    <div className="flex justify-end">
+                      <button
+                        type="submit"
+                        disabled={finderLoading || !finderQuery.trim()}
+                        className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 inline-flex items-center gap-2 shadow-sm"
+                      >
+                        {finderLoading ? (
+                          <>
+                            <IconLoader2 className="w-4 h-4" />
+                            <span>Analysiere Vorhaben...</span>
+                          </>
+                        ) : (
+                          <>
+                            <IconWand2 className="w-4 h-4" />
+                            <span>Framework & Entwurf generieren</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </form>
+
+                  {finderResult && (
+                    <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
+                          Empfohlenes Framework
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-600 text-white">
+                          {FRAMEWORKS[finderResult.recommendedFramework]?.name}
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                        {finderResult.reasoning}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={applyFinderSuggestion}
+                        className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+                      >
+                        <span>Framework aktivieren & ausgefüllten Entwurf übernehmen</span>
+                        <IconArrowRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL: IN PROMPT LIB SPEICHERN */}
+          {isSaveModalOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+              <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                  <h3 className="font-bold text-slate-900 text-base">In Prompt Lib speichern</h3>
+                  <button
+                    type="button"
+                    onClick={() => setIsSaveModalOpen(false)}
+                    className="text-slate-400 hover:text-slate-600"
+                  >
+                    <IconX className="w-5 h-5" />
+                  </button>
+                </div>
+                <form onSubmit={handleSaveToLib} className="p-5 space-y-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Titel der Vorlage</label>
+                    <input
+                      type="text"
+                      required
+                      value={saveTitle}
+                      onChange={(e) => setSaveTitle(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Kategorie / Tag</label>
+                    <input
+                      type="text"
+                      value={saveCategory}
+                      onChange={(e) => setSaveCategory(e.target.value)}
+                      placeholder="z. B. Marketing, Engineering, Produkt..."
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsSaveModalOpen(false)}
+                      className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100"
+                    >
+                      Abbrechen
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500"
+                    >
+                      Jetzt speichern
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* SLIDE-OVER DRAWER: PROMPT LIB */}
+          {isLibOpen && (
+            <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-xs">
+              <aside className="w-full max-w-md bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col">
+                <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <IconArchive className="w-5 h-5 text-indigo-600" />
+                    <div>
+                      <h2 className="font-bold text-slate-900 text-base">Prompt Lib</h2>
+                      <p className="text-xs text-slate-500">Lokale Bibliothek (im Browser gespeichert)</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleExportLibJson}
+                      className="p-2 rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-slate-200/60 transition-colors"
+                      title="Prompt Lib als JSON-Backup exportieren"
+                    >
+                      <IconDownload className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsLibOpen(false)}
+                      className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
+                    >
+                      <IconX className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-4 border-b border-slate-100 space-y-2.5 bg-white">
+                  <div className="relative">
+                    <IconSearch className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                    <input
+                      type="text"
+                      value={libSearch}
+                      onChange={(e) => setLibSearch(e.target.value)}
+                      placeholder="Prompts durchsuchen..."
+                      className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    {['ALL', 'RTF', 'COSTAR', 'CRISPE', 'COT'].map((fwKey) => (
+                      <button
+                        key={fwKey}
+                        type="button"
+                        onClick={() => setLibFilterFw(fwKey)}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+                          libFilterFw === fwKey
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        {fwKey === 'ALL' ? 'Alle' : FRAMEWORKS[fwKey].name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                  {filteredLib.length === 0 ? (
+                    <div className="text-center py-12 text-slate-400 text-xs">
+                      Keine gespeicherten Prompts gefunden.
+                    </div>
+                  ) : (
+                    filteredLib.map((item) => (
+                      <div
+                        key={item.id}
+                        className="p-3.5 rounded-xl border border-slate-200 hover:border-indigo-400 bg-slate-50/60 hover:bg-white transition-all"
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                              {FRAMEWORKS[item.framework]?.name || item.framework}
+                            </span>
+                            <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                              {item.category}
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-slate-400">{item.updatedAt}</span>
+                        </div>
+
+                        <h4 className="text-sm font-semibold text-slate-800 mb-2.5">{item.title}</h4>
+
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-200/60">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveFramework(item.framework);
+                              setValues({ ...item.values });
+                              if (item.modifiers) setModifiers((p) => ({ ...p, ...item.modifiers }));
+                              setIsLibOpen(false);
+                              showToast(`„${item.title}“ in den Editor geladen`);
+                            }}
+                            className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1"
+                          >
+                            <span>In Editor laden</span>
+                            <IconArrowRight className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLib((prev) => prev.filter((v) => v.id !== item.id));
+                              showToast('Vorlage gelöscht');
+                            }}
+                            className="text-xs text-slate-400 hover:text-rose-600 inline-flex items-center gap-1"
+                          >
+                            <IconTrash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </aside>
+            </div>
+          )}
+
+          {/* TOAST NOTIFICATION */}
+          {toast && (
+            <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2.5 text-xs sm:text-sm font-medium">
+              <IconCheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>{toast.message}</span>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const rootElement = document.getElementById('root');
+    const root = ReactDOM.createRoot(rootElement);
+    root.render(<App />);
+  </script>
+</body>
+</html>
